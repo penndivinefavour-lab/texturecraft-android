@@ -51,6 +51,54 @@ jobs:
           open(p, "w").write(s)
           '
 
+      - name: Patch rfd-0.17.2 with Android no-op backend
+        run: |
+          cd upstream
+          cargo fetch --locked || true
+          RFD_SRC=$(ls -d "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/rfd-0.17.2 | head -n 1)
+          mkdir -p vendor
+          cp -r "$RFD_SRC" vendor/rfd-0.17.2
+          cat > vendor/rfd-0.17.2/src/backend/android.rs <<'EOF'
+          use std::path::PathBuf;
+          use crate::backend::{
+              AsyncFilePickerDialogImpl, AsyncFileSaveDialogImpl, AsyncFolderPickerDialogImpl,
+              AsyncMessageDialogImpl, DialogFutureType, FilePickerDialogImpl, FileSaveDialogImpl,
+              FolderPickerDialogImpl, MessageDialogImpl,
+          };
+          use crate::{FileDialog, FileHandle, MessageDialog, MessageDialogResult};
+
+          impl FilePickerDialogImpl for FileDialog {
+              fn pick_file(self) -> Option<PathBuf> { None }
+              fn pick_files(self) -> Option<Vec<PathBuf>> { None }
+          }
+          impl FileSaveDialogImpl for FileDialog {
+              fn save_file(self) -> Option<PathBuf> { None }
+          }
+          impl FolderPickerDialogImpl for FileDialog {
+              fn pick_folder(self) -> Option<PathBuf> { None }
+              fn pick_folders(self) -> Option<Vec<PathBuf>> { None }
+          }
+          impl MessageDialogImpl for MessageDialog {
+              fn show(self) -> MessageDialogResult { MessageDialogResult::Cancel }
+          }
+          impl AsyncFilePickerDialogImpl for FileDialog {
+              fn pick_file_async(self) -> DialogFutureType<Option<FileHandle>> { Box::pin(async { None }) }
+              fn pick_files_async(self) -> DialogFutureType<Option<Vec<FileHandle>>> { Box::pin(async { None }) }
+          }
+          impl AsyncFolderPickerDialogImpl for FileDialog {
+              fn pick_folder_async(self) -> DialogFutureType<Option<FileHandle>> { Box::pin(async { None }) }
+              fn pick_folders_async(self) -> DialogFutureType<Option<Vec<FileHandle>>> { Box::pin(async { None }) }
+          }
+          impl AsyncFileSaveDialogImpl for FileDialog {
+              fn save_file_async(self) -> DialogFutureType<Option<FileHandle>> { Box::pin(async { None }) }
+          }
+          impl AsyncMessageDialogImpl for MessageDialog {
+              fn show_async(self) -> DialogFutureType<MessageDialogResult> { Box::pin(async { MessageDialogResult::Cancel }) }
+          }
+          EOF
+          printf '\n#[cfg(target_os = "android")]\nmod android;\n' >> vendor/rfd-0.17.2/src/backend.rs
+          printf '\n[patch.crates-io]\nrfd = { path = "vendor/rfd-0.17.2" }\n' >> Cargo.toml
+
       - name: Build signed APK
         run: |
           NDK_ROOT="${ANDROID_HOME}/ndk/${NDK_VERSION}"

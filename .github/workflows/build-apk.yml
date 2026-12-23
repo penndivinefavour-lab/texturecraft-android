@@ -97,7 +97,16 @@ jobs:
           }
           EOF
           printf '\n#[cfg(target_os = "android")]\nmod android;\n' >> vendor/rfd-0.17.2/src/backend.rs
-          printf '\n[patch.crates-io]\nrfd = { path = "vendor/rfd-0.17.2" }\n' >> Cargo.toml
+          python3 -c '
+          p = "Cargo.toml"
+          s = open(p).read()
+          entry = "rfd = { path = \"vendor/rfd-0.17.2\" }\n"
+          if "[patch.crates-io]" in s:
+              s = s.replace("[patch.crates-io]\n", "[patch.crates-io]\n" + entry, 1)
+          else:
+              s += "\n[patch.crates-io]\n" + entry
+          open(p, "w").write(s)
+          '
 
       - name: Build signed APK
         run: |

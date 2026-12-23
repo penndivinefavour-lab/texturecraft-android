@@ -54,7 +54,7 @@ jobs:
       - name: Patch rfd-0.17.2 with Android no-op backend
         run: |
           cd upstream
-          cargo fetch --locked || true
+          cargo fetch --target aarch64-linux-android
           RFD_SRC=$(ls -d "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/rfd-0.17.2 | head -n 1)
           mkdir -p vendor
           cp -r "$RFD_SRC" vendor/rfd-0.17.2

@@ -44,6 +44,12 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/storytold/texturecraft.git upstream
           cp -r port/apps/texturecraft-android upstream/apps/
+          python3 -c '
+          p = "upstream/Cargo.toml"
+          s = open(p).read()
+          s = s.replace("\"apps/texturecraft\",", "\"apps/texturecraft\", \"apps/texturecraft-android\",", 1)
+          open(p, "w").write(s)
+          '
 
       - name: Build signed APK
         run: |
